@@ -180,6 +180,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .score b{font-family:var(--display);font-size:26px;font-variant-numeric:tabular-nums}
 .ach{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 .ach span{font-size:12px;padding:3px 9px;border-radius:20px;border:1px dashed var(--line);color:var(--muted)}
+.ach-h{margin:10px 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:center}
+.ach span:not(.ok){opacity:.6}
 .ach span.ok{border-style:solid;border-color:var(--bleu);color:var(--bleu);font-weight:600}
 .end-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .restart.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
@@ -326,6 +328,10 @@ html.t-hide-budget #budgetbar,html.t-hide-jokers .jokers{visibility:hidden}
 .segs i{height:9px;border-radius:2px;background:var(--track);transition:background .3s}
 .segs i.on{background:var(--ink)}
 .g.warn .segs i.on{background:var(--rouge)}
+.goals{margin:0 0 8px;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:1.4;text-align:left}
+.goals li.ok{color:var(--bleu);font-weight:600}.goals small{color:var(--muted);font-weight:500}
+.goals-toggle{width:100%}
+.choice small.risk{color:var(--rouge);font-weight:700}
 .choice small.inv.up{color:#1E9E5A}.choice small.inv.down{color:var(--rouge)}
 .atouts{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .app:has(#choices:not([hidden])) .atouts{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.app:has(#choices:not([hidden])) .atouts::-webkit-scrollbar{display:none}.app:has(#choices:not([hidden])) .atouts>*{flex-shrink:0}
@@ -388,6 +394,8 @@ header{align-items:center;gap:8px}
 .app:has(#choices:not([hidden])) .choices,.app:has(#choices:not([hidden])) .jokers,.app:has(#choices:not([hidden])) .note{flex-shrink:0}
 /* Pendant une partie, les messages d'aide flottent en haut au lieu de pousser la carte ; on les ferme d'un toucher */
 #alert.help{position:fixed;z-index:40;left:12px;right:12px;max-width:520px;margin:0 auto;top:calc(8px + max(env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)));box-shadow:0 10px 28px rgba(20,26,51,.22);padding-right:34px;cursor:pointer}
+/* Fiche ouverte (En savoir plus, budget, début d'étape…) : l'aide attend derrière la fiche pour ne cacher aucun bouton */
+body:has(.sheet:not([hidden])) #alert.help{z-index:15}
 #alert.help::after{content:'×';position:absolute;right:12px;top:6px;font-size:20px;line-height:1;color:var(--muted)}
 /* Seule la carte à glisser bloque le défilement ; les écrans de fin et autres cartes défilent normalement */
 .card:not(#card){touch-action:auto;user-select:auto;cursor:auto}
@@ -402,9 +410,6 @@ header{align-items:center;gap:8px}
 /* Zones sûres (encoche, barre d'état Android en plein écran) */
 .app{padding-top:calc(8px + max(env(safe-area-inset-top,0px),var(--safe-area-inset-top,0px)));padding-bottom:calc(10px + max(env(safe-area-inset-bottom,0px),var(--safe-area-inset-bottom,0px)))}
 </style>
-</head>
-<body>
-
 
 <div class="app">
   <header>
@@ -477,7 +482,7 @@ header{align-items:center;gap:8px}
     <button class="mode" id="mElysee"><span class="badge">Pour débuter</span><b>Élysée</b><span>Directement président de la République pour cinq ans, avec le budget de l'État, le 49.3 et l'Assemblée.</span></button>
     <button class="mode" id="mCareer"><b>Carrière</b><span>Commencez maire d'une ville, puis grimpez : département, région, et enfin l'Élysée. Chaque étape a ses propres dossiers et son budget. Chaque étape atteinte se débloque : vous pourrez y recommencer.</span></button>
     <button class="mode" id="mDaily"><span class="badge alt" id="dailyBadge">Nouveau chaque jour</span><b>Défi du jour</b><span>Les mêmes cartes, dans le même ordre, pour tous les joueurs aujourd'hui. Comparez vos scores dans le classement.</span></button>
-    <button class="restart alt" id="mProg">Mes succès et statistiques</button>
+    <button class="restart alt" id="mProg">Mes stats et succès</button>
     <button class="linkbtn" id="mTuto" type="button">Revoir le tutoriel</button>
     <p class="legal-links"><button class="linkbtn" data-info="apropos">À propos</button> · <button class="linkbtn" data-info="confid">Confidentialité</button> · <button class="linkbtn" data-info="cgu">Conditions</button> · <button class="linkbtn" data-info="cookies">Cookies et pubs</button></p>
   </div>
@@ -573,7 +578,7 @@ header{align-items:center;gap:8px}
 </div>
 <div class="sheet" id="prog" hidden>
   <div class="sheet-in">
-    <div class="sheet-top"><h2>Mes succès</h2><button class="close" id="closeProg">Retour</button></div>
+    <div class="sheet-top"><h2>Mes stats et succès</h2><button class="close" id="closeProg">Retour</button></div>
     <div id="progBody"></div>
   </div>
 </div>
@@ -586,7 +591,9 @@ header{align-items:center;gap:8px}
 </div>
 <div class="sheet" id="quit" hidden>
   <div class="sheet-in">
-    <h2 class="li-title">Revenir au menu ?</h2>
+    <h2 class="li-title">Pause</h2>
+    <div id="quitGoals"></div>
+    <div id="quitGoalsSet"></div>
     <p class="fiche-intro" id="quitTxt">Votre partie en cours sera perdue.</p>
     <div class="quit-actions"><button class="restart" id="quitStay">Continuer la partie</button><button class="restart alt" id="quitGo">Quitter et revenir au menu</button></div>
   </div>
@@ -790,7 +797,7 @@ const REGULAR = [
  C('codetrav','Patrice Martel (MEDAF)','pat','Assouplissez le Code du travail : licencier doit être plus simple.',
    ['Refuser',[0,0,-5,5]],['Assouplir',[-2,0,10,-10],[1,0]]),
  C('fonctsal','Sophie Binocle (CGTé)','syn','Augmentez de 5 % le salaire de tous les fonctionnaires.',
-   ['Non',[-5,0,3,-10]],['Accordé',[10,0,-5,12],[-6,0]]),
+   ['Non',[-5,0,3,-10]],['Accordé',[10,0,-5,12],[-10,0]]),
  C('jeunes','Marine Le Pinceau','rn','Exonérez d\'impôt sur le revenu les moins de 30 ans.',
    ['Non',[-5,0,0,0]],['Exonérer',[10,0,-5,3],[-3,0]]),
  C('planif','Jean-Luc Mélancolie','lfi','Planification écologique : 50 milliards d\'investissement public !',
@@ -830,7 +837,7 @@ const REGULAR = [
  C('ticket','Marine Tondeuse','eco','Un ticket climat : tous les transports en commun à 49 € par mois.',
    ['Non',[-3,0,0,0]],['Lancer',[10,0,0,5],[-3,0]]),
  C('autoroutes','Marine Le Pinceau','rn','Nationalisez les autoroutes !',
-   ['Non',[-5,0,3,0]],['Nationaliser',[8,0,-5,3],[3,-30]]),
+   ['Non',[-5,0,3,0]],['Nationaliser',[8,0,-5,3],[3,-45]]),
  C('regledor','Édouard Philibert','hor','Inscrivons une règle d\'or dans la Constitution : plus aucun déficit.',
    ['Non',[0,0,-3,0]],['Proposer',[0,0,5,-3],[3,0]]),
  C('snu','Gabriel Attaque','ren','Un service national obligatoire pour tous les jeunes de 16 ans.',
@@ -2475,7 +2482,84 @@ function electionResult(s){
   const g=s.debt-DEBT_START, bonus = g<250 ? 8 : g<400 ? 3 : g>600 ? -5 : 0;
   const rb = Math.round((realism(s).total-.95)*55);
   const bb=baseBonus(s);
-  return {score:s.g[0]+bonus+rb+bb, bonus, rb, bb};
+  const db=s.debatePts||0;
+  return {score:s.g[0]+bonus+rb+bb+db, bonus, rb, bb, db};
+}
+
+// ===== Débat de l'entre-deux-tours : 3 questions du rival ; la bonne réponse dépend de votre bilan =====
+const RIVALS=[['Jordan Bardeau','rn',1],['Bruno Taillecrayon','lr',1],['Édouard Philibert','hor',0],['Marine Tondeuse','eco',-1],['Jean-Luc Mélancolie','lfi',-1]];
+// bilan : payant si ce point est bon · aveu : payant s'il est mauvais · attaque : payant si vous êtes populaire · promesse : sûr mais faible
+function debateValue(a){
+  const good = a.g==='dette' ? S.debt<DEBT_START+250 : S.g[a.g]>=55, bad = a.g==='dette' ? S.debt>DEBT_START+400 : S.g[a.g]<40;
+  if(a.k==='bilan') return good?2:bad?-3:1;
+  if(a.k==='aveu') return bad?2:-2;
+  if(a.k==='attaque') return S.g[0]>=55?2:-2;
+  return 1;   // promesse : sûre mais modeste
+}
+const DEB=(id,g,text,L,R)=>({id:'deb_'+id, debate:true, dg:g, who:'Votre adversaire', p:'ren', text,
+  L:{l:L[0],k:L[1],g:L[2]??(g==='gen'?0:g),fx:[0,0,0,0],m:[0,0]}, R:{l:R[0],k:R[1],g:R[2]??(g==='gen'?0:g),fx:[0,0,0,0],m:[0,0]}});
+const DEBATE=[
+  DEB('dette1','dette','La dette a explosé sous votre mandat. Qui va payer la facture ?',['J\'ai tenu les comptes','bilan'],['La crise l\'exigeait','aveu']),
+  DEB('dette2','dette','Vous promettiez le sérieux budgétaire. Où est-il passé ?',['Mes chiffres parlent pour moi','bilan'],['Vous auriez fait pire','attaque',0]),
+  DEB('dette3','dette','Avec vous, les impôts vont encore monter !',['Je baisserai les dépenses','promesse'],['Regardez mon budget','bilan']),
+  DEB('rue1',3,'Les grèves ont paralysé le pays pendant votre mandat.',['Le dialogue social a tenu','bilan'],['J\'aurais dû écouter davantage','aveu']),
+  DEB('rue2',3,'Les syndicats ne vous font plus confiance.',['Je les reçois dès lundi','promesse'],['Ils m\'ont suivi sur l\'essentiel','bilan']),
+  DEB('rue3',3,'La colère gronde dans la rue. Vous l\'entendez ?',['Le pays est apaisé','bilan'],['Et vous, vous l\'attisez','attaque',0]),
+  DEB('op1',0,'Les Français ne vous font plus confiance, et ils ont raison.',['Les sondages disent le contraire','bilan'],['J\'ai pris des décisions difficiles','aveu']),
+  DEB('op2',0,'Citez-moi une seule promesse tenue.',['Je peux en citer dix','bilan'],['Parlons plutôt de votre programme','attaque']),
+  DEB('op3',0,'Vous êtes le président des riches !',['Regardez ce que j\'ai fait pour tous','bilan'],['Je serai le président de tous','promesse']),
+  DEB('ass1',2,'Vous avez gouverné à coups de 49.3, sans majorité.',['J\'ai toujours trouvé une majorité','bilan'],['Il fallait avancer','aveu']),
+  DEB('ass2',2,'Même votre camp vous a lâché à l\'Assemblée !',['Ma majorité est solide','bilan'],['Vous parlez de loyauté, vous ?','attaque',0]),
+  DEB('ass3',2,'Avec qui allez-vous gouverner demain ?',['Avec une majorité élargie','promesse'],['Avec ceux qui m\'ont suivi','bilan']),
+  DEB('gen1','gen','Votre bilan, c\'est cinq ans pour rien.',['Cinq ans de réformes','bilan'],['Votre programme ne tient pas debout','attaque']),
+  DEB('gen2','gen','Les Français veulent du changement. Le changement, c\'est moi.',['Le changement, je l\'ai commencé','promesse'],['Vous n\'avez jamais gouverné','attaque']),
+  DEB('gen3','gen','Dernière question : pourquoi vous, et pas moi ?',['Parce que j\'ai fait mes preuves','bilan'],['Parce que j\'ai un projet','promesse'])
+];
+DEBATE.forEach(c=>BYID[c.id]=c);
+function debate(){
+  if(isLocal() || ((S.term||TERM)>TERM && !S.forever)) return election();
+  const side=S.party?Math.sign(S.party.pos):0, pool=RIVALS.filter(r=>!side||r[2]!==side);
+  S.rival=pool[Math.floor(rand()*pool.length)];
+  const bad={dette:(S.debt-DEBT_START)/8, 3:50-S.g[3], 0:50-S.g[0], 2:50-S.g[2]+(S.used493||0)*8};
+  const ids=[], pick=g=>{ const a=DEBATE.filter(c=>String(c.dg)===String(g)); ids.push(a[Math.floor(rand()*a.length)].id); };
+  Object.keys(bad).sort((a,b)=>bad[b]-bad[a]).slice(0,2).forEach(pick); pick('gen');
+  S.debate={ids,n:0}; S.debatePts=0;
+  if(!hint('debate',`Débat de l'entre-deux-tours face à ${S.rival[0]} : 3 questions. La bonne réponse dépend de votre bilan : défendre un point fort rapporte, défendre un point faible coûte. Chaque réponse peut vous faire gagner jusqu'à 2 points ou en perdre 3 au second tour.`)){
+    const el=$('alert'); el.className='alert help'; el.hidden=false; el.textContent=`Débat télévisé face à ${S.rival[0]} : 3 questions avant le second tour.`; }
+  nextDebate();
+}
+function nextDebate(){ S.cur=BYID[S.debate.ids[S.debate.n]]; save(); renderCard(); }
+function debateChoose(side){
+  S.busy=true;
+  const v=debateValue(side<0?S.cur.L:S.cur.R); S.debatePts+=v; S.debate.n++;
+  const card=$('card'); card.style.transform=`translateX(${side*130}%) rotate(${side*18}deg)`; card.style.opacity=0; sound('swipe');
+  const el=$('alert'); el.className='alert help'; el.hidden=false;
+  el.textContent=(v>0?'Bien répondu':v<0?'Raté':'Réponse prudente')+` : ${v>0?'+':''}${v} point${Math.abs(v)>1?'s':''} au second tour.`;
+  setTimeout(()=>{ S.busy=false; if(S.debate.n<3) nextDebate(); else { S.debate=null; election(); } },260);
+}
+
+// ===== Objectifs de partie : 3 missions (facile, moyen, difficile), débloquées après une carrière réussie ou deux mandats =====
+const GOALS=[
+  {id:'sans493', lv:1, n:'Finir le mandat sans utiliser le 49.3', t:r=>S.month>=TERM && !S.used493},
+  {id:'op50', lv:1, n:'Finir le mandat avec au moins 50 % d\'opinions favorables', t:r=>S.month>=TERM && S.g[0]>=50},
+  {id:'r493', lv:2, n:'Être réélu sans jamais utiliser le 49.3', t:r=>r && !S.used493},
+  {id:'paix40', lv:2, n:'Finir le mandat avec la paix sociale à 40 % ou plus', t:r=>S.month>=TERM && S.g[3]>=40},
+  {id:'r60', lv:2, n:'Être réélu avec plus de 60 % des voix', t:r=>r && (S.lastVote||0)>=60},
+  {id:'requil', lv:3, n:'Être réélu avec toutes les jauges entre 35 et 65 %', t:r=>r && [0,2,3].every(i=>S.g[i]>=35&&S.g[i]<=65)},
+  {id:'paix50', lv:3, n:'Finir le mandat avec la paix sociale à 50 % ou plus', t:r=>S.month>=TERM && S.g[3]>=50}
+];
+const GOAL_PTS=[0,100,200,300], GOAL_LV=['','Facile','Moyen','Difficile'];
+const goalsUnlocked=()=>{ const a=Prog.get().ach||{}; return !!(a.carriere||a.deux); };
+const goalsOn=()=>goalsUnlocked() && store.get('elysee-goals')!=='off';
+const pickGoals=()=>[1,2,3].map(lv=>{ const a=GOALS.filter(g=>g.lv===lv); return a[Math.floor(rand()*a.length)].id; });
+const goalsHtml=done=>`<ul class="goals">${S.goals.map(id=>{ const g=GOALS.find(x=>x.id===id), ok=(done||[]).includes(id);
+  return `<li class="${ok?'ok':''}">${ok?'✓ ':''}${g.n} <small>${GOAL_LV[g.lv]} · +${GOAL_PTS[g.lv]}</small></li>`; }).join('')}</ul>`;
+// Bouton du réglage : dans le menu pause et dans « Mes stats et succès »
+function goalsToggle(box){
+  if(!goalsUnlocked()){ box.innerHTML='<p class="cost">Objectifs de partie : débloqués après une carrière réussie ou deux mandats complets.</p>'; return; }
+  const on=store.get('elysee-goals')!=='off';
+  box.innerHTML=`<button type="button" class="restart alt goals-toggle">${on?'Désactiver':'Activer'} les objectifs de partie</button><p class="cost">${on?'Activés':'Désactivés'} : 3 objectifs par partie Élysée (+100, +200, +300 points). Le changement vaut pour la prochaine partie.</p>`;
+  box.querySelector('button').onclick=()=>{ store.set('elysee-goals',on?'off':'on'); goalsToggle(box); };
 }
 
 
@@ -2914,7 +2998,9 @@ function openMore(){
   $('more').hidden=false; $('more').scrollTop=0;
 }
 function renderCard(){
-  const c=S.cur, P=PARTIES[c.p];
+  const c=S.cur; if(c.debate && S.rival){ c.who=S.rival[0]; c.p=S.rival[1]; }
+  document.documentElement.classList.toggle('t-hide-jokers', !!c.debate);   // pas d'atouts pendant le débat
+  const P=PARTIES[c.p];
   syncTaxCard(c,S);
   $('stage').innerHTML = `<div class="card${c.tuto?' tuto':''}" id="card" style="--c:${P.c}">
       <span class="hint l">${c.L.l}</span><span class="hint r">${c.R.l}</span>
@@ -2925,8 +3011,11 @@ function renderCard(){
       ${glossFor(c).length||wordsFor(c).length||(c.info&&!c.tuto)?'<button type="button" class="more" id="moreBtn">En savoir plus</button>':''}
       ${c.tuto?`<p class="info"><b>Tutoriel</b> ${TUTO.indexOf(c)+1} / ${TUTO.length}</p>`:''}</div>`;
   setTutoUI(c.tuto?TUTO.indexOf(c)+1:0);
-  const btn=(o)=>{ const parts=[[o.m[0],' par an'],[o.m[1],' une fois']].filter(x=>x[0]).map(([v,u])=>`<span class="${v<0?'neg':'pos'}">${v<0?'Coûte ':'Rapporte '}${money(v)}${u}</span>`).join(' · '); return o.l+(parts?`<small class="money">${parts}</small>`:'')+(o.inv?`<small class="inv ${o.inv.s>0?'up':'down'}">${o.inv.s>0?'Investit :':'Affaiblit :'} ${DOM[o.inv.d].n}</small>`:'')+(o.next?'<small class="later">Aura des suites</small>':''); };
-  $('btnL').innerHTML='<span class="arr-l">←</span> '+btn(c.L); $('btnR').innerHTML=btn(c.R).replace(/^([^<]*)/,'$1 <span class="arr-r">→</span>');
+  // Choix risqué : grosse chute d'une jauge, ou jauge qui lâcherait tout de suite
+  const risky=side=>{ if(c.tuto) return false; const fx=cardEffects(S,side); return [0,2,3].some(i=>fx[i]<=-15 || S.g[i]+fx[i]<=0 || (i===2&&S.g[2]+fx[i]>=100)); };
+  const btn=(o,side)=>{ const parts=[[o.m[0],' par an'],[o.m[1],' une fois']].filter(x=>x[0]).map(([v,u])=>`<span class="${v<0?'neg':'pos'}">${v<0?'Coûte ':'Rapporte '}${money(v)}${u}</span>`).join(' · '); return o.l+(parts?`<small class="money">${parts}</small>`:'')+(o.inv?`<small class="inv ${o.inv.s>0?'up':'down'}">${o.inv.s>0?'Investit :':'Affaiblit :'} ${DOM[o.inv.d].n}</small>`:'')+(o.next?'<small class="later">Aura des suites</small>':'')+(risky(side)?'<small class="risk">⚠ Choix risqué</small>':''); };
+  $('btnL').innerHTML='<span class="arr-l">←</span> '+btn(c.L,-1); $('btnR').innerHTML=btn(c.R,1).replace(/^([^<]*)/,'$1 <span class="arr-r">→</span>');
+  if(!c.tuto && (risky(-1)||risky(1))) setTimeout(()=>hint('risk','⚠ « Choix risqué » : ce choix fait chuter une jauge d\'un coup, et peut même vous faire perdre la partie. Réfléchissez avant de swiper !'),300);
   $('choices').hidden=false;
   const card=$('card'); card.style.opacity=0; card.style.transform='translateY(14px)';
   requestAnimationFrame(()=>{card.style.opacity=1;card.style.transform='';});
@@ -2938,6 +3027,7 @@ function renderCard(){
 function nextCard(){ S.cur=pickCard(S); S.revealed=false; save(); renderCard(); cardHint(S.cur); }
 function tagOf(c){
   if(c.tuto) return '';
+  if(c.debate) return 'Débat télévisé · question '+((S.debate?S.debate.n:0)+1)+'/3';
   if(c.dividend) return 'Fruit de vos investissements';
   if(EV_IDS.has(c.id) || c.lev) return 'Événement';
   if(LTRIG.includes(c)) return 'Réaction à la situation';
@@ -3002,7 +3092,8 @@ function checkWarnings(){
 }
 
 function choose(side){
-  if(S.over||S.busy||!S.cur) return;
+  if(!S||S.over||S.busy||!S.cur) return;
+  if(S.cur.debate) return debateChoose(side);
   S.busy=true;
   $('alert').hidden=true;
   const wasTuto=S.cur.tuto;
@@ -3016,7 +3107,7 @@ function choose(side){
     if(res && res.dead!=null) return endGame(res.dead);
     if(res && res.debt) return endDebt();
     if(res && res.tutelle) return endTutelle();
-    if(res && res.election) return election();
+    if(res && res.election) return debate();
     if(!wasTuto) checkWarnings();
     if(S.lvUp){ const d=S.lvUp, l=domLevel(S,d); S.lvUp=null;
       const el=$('alert'); el.className='alert help lvup'; el.hidden=false; sound('win');
@@ -3152,7 +3243,7 @@ function presStyle(){
   const c=[
     {n:'Le Président gestionnaire', d:'Vous avez tenu les comptes publics d\'une main de fer. Les économistes vous saluent, les Français un peu moins.', s:(DEBT_START-S.debt)/4 + (S.debt<DEBT_START?20:0)},
     {n:'Le Président bâtisseur', d:'Vous avez beaucoup investi et beaucoup dépensé. Vos successeurs hériteront des routes, des hôpitaux… et de la facture.', s:-spent/6},
-    {n:'Le Président à poigne', d:'49.3, interdictions, fermeté : vous avez gouverné en force. Efficace, mais l\'opposition vous surnomme « le Monarque ».', s:hard*7},
+    {n:'Le Président à poigne', d:(S.used493?'49.3, interdictions, fermeté':'Interdictions, fermeté')+' : vous avez gouverné en force. Efficace, mais l\'opposition vous surnomme « le Monarque ».', s:hard*7},
     {n:'Le Président populaire', d:'Vous avez cherché à plaire avant tout. Les sondages ont souri, la dette un peu moins.', s:op/3},
     {n:'Le Président du dialogue', d:'Vous avez toujours préféré négocier. Les syndicats regretteront votre départ.', s:rue/3},
     {n:'Le Président des compromis', d:'Vous avez ménagé les députés à chaque vote. Peu de grandes réformes, mais jamais de crise de régime.', s:ass/3}
@@ -3219,7 +3310,11 @@ const ACHS = [
   {id:'villes', n:'Tour de France des mairies', d:'Être réélu maire dans les quatre types de ville.'},
   {id:'lignes', n:'Caméléon', d:'Jouer avec trois lignes politiques différentes.'},
   {id:'serie3', n:'Fidèle au poste', d:'Jouer le défi du jour trois jours de suite.'},
-  {id:'serie7', n:'Accro à la politique', d:'Jouer le défi du jour sept jours de suite.'}
+  {id:'serie7', n:'Accro à la politique', d:'Jouer le défi du jour sept jours de suite.'},
+  {id:'habitue', n:'Habitué', d:'Jouer 10 parties.'},
+  {id:'pilier', n:'Pilier de la République', d:'Jouer 30 parties.'},
+  {id:'reelu3', n:'Abonné à l\'Élysée', d:'Être réélu président 3 fois.'},
+  {id:'lignes5', n:'Tous les bords', d:'Jouer avec les cinq lignes politiques.'}
 ];
 const Prog = {
   get(){ try{ return JSON.parse(store.get('elysee-prog')||'{}')||{}; }catch(e){ return {}; } },
@@ -3273,6 +3368,12 @@ function endAwards(reelected){
   if(S.daily && reelected) ids.push('daily');
   if(isCareer() && S.level===3 && reelected && !S.career.checkpoint) ids.push('carriere2');
   if(Object.keys((p.lines||{})).length + (S.party && !(p.lines||{})[S.party.pos] ? 1 : 0) >= 3) ids.push('lignes');
+  // Succès de fidélité : atteignables en quelques jours de jeu régulier (cette partie comprise)
+  const played=(p.games||[]).filter(x=>!x.step), nLines=Object.keys(p.lines||{}).length + (S.party && !(p.lines||{})[S.party.pos] ? 1 : 0);
+  if(played.length+1>=10) ids.push('habitue');
+  if(played.length+1>=30) ids.push('pilier');
+  if(played.filter(x=>x.reelu && (x.mode==='elysee'||x.lvl===3)).length + (nat&&reelected?1:0) >= 3) ids.push('reelu3');
+  if(nLines>=5) ids.push('lignes5');
   if(S.daily){ const st=Prog.streak(); if(st.cur>=3) ids.push('serie3'); if(st.cur>=7) ids.push('serie7'); }
   return Prog.award(ids);
 }
@@ -3288,12 +3389,29 @@ function openProgress(){
   const p=Prog.get(), g=(p.games||[]).filter(x=>!x.step), st=p.streak||{cur:0,best:0}, has=p.ach||{};
   const nat=g.filter(x=>x.mode==='elysee'), car=g.filter(x=>x.mode==='carriere');
   const causes={}; g.filter(x=>!x.reelu).forEach(x=>causes[x.fin]=(causes[x.fin]||0)+1);
-  const topCause=Object.entries(causes).sort((a,b)=>b[1]-a[1])[0];
-  $('progBody').innerHTML=`<div class="score"><div><small>Parties</small><b>${g.length}</b></div><div><small>Réélections</small><b>${nat.filter(x=>x.reelu).length}</b></div><div><small>Série du défi</small><b>${st.cur||0}</b></div></div>
-    <p class="cost">Record : ${(+(store.get('elysee-best')||0)).toLocaleString('fr-FR')} points · Plus longue série au défi du jour : ${st.best||0} jour${(st.best||0)>1?'s':''}${car.length?` · Carrières : ${car.length}`:''}${topCause?` · Votre défaite la plus fréquente : « ${topCause[0]} »`:''}</p>
+  const top3=Object.entries(causes).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  // Mes stats : tout vient du journal des 200 dernières parties
+  const pc=(a,b)=>Math.round(a/b*100)+' %', s=n=>n>1?'s':'';
+  const won=nat.filter(x=>x.reelu).length, daily=nat.filter(x=>x.daily), dWon=daily.filter(x=>x.reelu).length;
+  const mins=g.reduce((a,x)=>a+Math.min(x.min||0,60),0);   // une appli restée ouverte ne compte pas des heures
+  const lines=POSITIONS.map(l=>{ const a=nat.filter(x=>x.ligne===l.v); return a.length?`<li>${l.n} : ${a.length} partie${s(a.length)}, réélu ${pc(a.filter(x=>x.reelu).length,a.length)} du temps</li>`:''; }).join('');
+  const bestLvl=car.length?Math.max(...car.map(x=>(x.lvl||0)+(x.reelu&&x.lvl===3?1:0))):-1;
+  const stats=g.length?`<div class="rows fiche li-box"><p class="li-k">Mes stats</p><ul>
+      ${nat.length?`<li>Réélu ${won} fois sur ${nat.length} mandat${s(nat.length)} (${pc(won,nat.length)})</li><li>En moyenne ${Math.round(nat.reduce((a,x)=>a+(x.mois||0),0)/nat.length)} mois tenus à l'Élysée</li>`:''}
+      ${daily.length?`<li>Défi du jour : ${dWon} réussi${s(dWon)} sur ${daily.length}</li>`:''}
+      ${lines}
+      ${top3.length?`<li>Vos défaites les plus fréquentes : ${top3.map(([k,v])=>`« ${k} » (${v})`).join(', ')}</li>`:''}
+      ${bestLvl>=0?`<li>Meilleure carrière : ${CAREER_TITLES[bestLvl]} (${car.length} carrière${s(car.length)})</li>`:''}
+      ${mins?`<li>Temps de jeu : ${mins>=60?Math.floor(mins/60)+' h '+String(mins%60).padStart(2,'0'):mins+' min'}</li>`:''}
+    </ul></div>`:'<p class="cost">Jouez une partie pour voir vos statistiques ici.</p>';
+  $('progBody').innerHTML=`<div class="score"><div><small>Parties</small><b>${g.length}</b></div><div><small>Réélections</small><b>${won}</b></div><div><small>Série du défi</small><b>${st.cur||0}</b></div></div>
+    <p class="cost">Record : ${(+(store.get('elysee-best')||0)).toLocaleString('fr-FR')} points · Plus longue série au défi du jour : ${st.best||0} jour${s(st.best||0)}</p>
+    ${stats}
+    <div id="progGoals"></div>
     <p class="li-k">Succès : ${Object.keys(has).length} sur ${ACHS.length}</p>
     <div class="achs">${ACHS.map(a=>`<div class="achc ${has[a.id]?'ok':''}"><b>${a.n}</b><span>${a.d}</span></div>`).join('')}</div>`;
   if(NATIVE && window.ElyseeGames){ $('progBody').insertAdjacentHTML('beforeend','<button class="restart alt" id="pgAch">Voir mes succès dans Google Play Jeux</button>'); $('pgAch').onclick=()=>window.ElyseeGames.showAchievements().catch(()=>{}); }
+  goalsToggle($('progGoals'));
   $('prog').hidden=false; $('prog').scrollTop=0;
 }
 // Lien ajouté au message de partage (à remplir avec le lien Play Store)
@@ -3302,7 +3420,9 @@ function endScreen(title,text,extra='',opts={}){
   S.over=true; syncModeBack(); renderBudgetBar(); store.del('elysee-save'); sound(opts.reelected?'win':'lose');
   $('choices').hidden=true; $('alert').hidden=true;
   const reelected=!!opts.reelected;
-  const score= isCareer() ? S.career.score + (isLocal() ? careerLevelScore(false) : computeScore(reelected)) : computeScore(reelected);
+  if(S.goals && !isCareer()) S.goalsWon=[...new Set([...(S.goalsWon||[]),...S.goals.filter(id=>GOALS.find(g=>g.id===id).t(reelected))])];
+  const goalBonus=S.goals && !isCareer() ? (S.goalsWon||[]).reduce((a,id)=>a+GOAL_PTS[GOALS.find(g=>g.id===id).lv],0) : 0;
+  const score= (isCareer() ? S.career.score + (isLocal() ? careerLevelScore(false) : computeScore(reelected)) : computeScore(reelected)) + goalBonus;
   const lvlReached = isCareer() ? S.level + (S.level===3 && reelected ? 1 : 0) : 0;
   const best=Math.max(score, +(store.get('elysee-best')||0)); store.set('elysee-best',best);
   const ach=achievements(reelected);
@@ -3314,8 +3434,9 @@ function endScreen(title,text,extra='',opts={}){
   $('stage').innerHTML=`<div class="card end"><p class="big">${title}</p><p>${text}</p>
     <div class="score"><div><small>Score</small><b>${score}</b></div><div><small>Record</small><b>${best}</b></div><div><small>${isCareer()?'Étape':'Mois tenus'}</small><b>${isCareer()?(S.level+1)+'/4':S.month}</b></div></div>
     ${isCareer()?`<p class="stat">Carrière : ${CAREER_TITLES[lvlReached]}${S.career.checkpoint?' · hors classement (départ d\'une étape débloquée)':''}</p>`:''}
+    ${goalBonus||(S.goals&&!isCareer())?`<p class="ach-h">Objectifs de la partie</p>${goalsHtml(S.goalsWon)}${goalBonus?`<p class="cost">Bonus objectifs : +${goalBonus} points (compris dans le score)</p>`:''}`:''}
     ${st?`<div class="style"><small>Votre style</small><b>${st.n}</b><p>${st.d}</p></div>`:''}
-    <div class="ach">${ach.map(([ok,n])=>`<span class="${ok?'ok':''}">${n}</span>`).join('')}</div>
+    <p class="ach-h">Bilan de la partie</p><div class="ach">${ach.map(([ok,n])=>`<span class="${ok?'ok':''}">${ok?'✓ ':''}${n}</span>`).join('')}</div>
     ${achHtml(newAch)}
     <div id="pseudoEnd" class="pseudo-end"></div>
     ${extra}
@@ -3324,7 +3445,7 @@ function endScreen(title,text,extra='',opts={}){
     ${isCareer() && !reelected && +(store.get('elysee-unlock')||0)>0 ? `<p class="cost">Étapes débloquées : votre prochaine carrière pourra commencer jusqu'au poste de ${(+(store.get('elysee-unlock'))<3?LEVELS[+store.get('elysee-unlock')].short:'candidat à la présidentielle').toLowerCase()}.</p>`:''}
     ${opts.third?`<div class="second"><button class="restart" id="third">Réviser la Constitution</button><small>Avec une courte pub : un référendum vous ouvre un troisième mandat, puis une élection tous les cinq ans, jusqu'à la défaite. Les Français n'aiment pas ça : opinion et paix sociale en baisse.</small></div>`:''}
     ${opts.again?`<div class="second"><button class="restart" id="again">Commencer le second mandat</button><small>Cinq ans de plus, et les coups durs font plus mal.</small></div>`:''}
-    <div class="end-actions"><button class="restart${opts.again?' alt':''}" id="restart">Nouvelle partie</button><button class="restart alt" id="lbEnd">Classement</button><button class="restart alt" id="share">${isCareer()?'Partager ma carrière':'Partager mon mandat'}</button><button class="restart alt" id="progEnd">Mes succès</button></div>
+    <div class="end-actions"><button class="restart${opts.again?' alt':''}" id="restart">Nouvelle partie</button>${NATIVE && !window.ElyseeGames ? '' : '<button class="restart alt" id="lbEnd">Classement</button>'}<button class="restart alt" id="share">${isCareer()?'Partager ma carrière':'Partager mon mandat'}</button><button class="restart alt" id="progEnd">Mes stats</button></div>
     <input class="sharetxt" id="sharetxt" value="${share.replace(/"/g,'&quot;')}" readonly hidden></div>`;
   $('restart').onclick=()=>showAd(()=>start(false));
 
@@ -3347,7 +3468,7 @@ function endScreen(title,text,extra='',opts={}){
   };
   if($('second')) $('second').onclick=()=>Ads.rewarded('Seconde chance','Regardez une courte pub (30 s) pour reprendre la partie là où elle s\'est arrêtée. Une fois par partie.',()=>{ opts.second(); S.usedSecond=true; S.over=false;
     renderGauges(); renderBudgetBar(); renderDate(); nextCard(); });
-  $('lbEnd').onclick=openLb; $('progEnd').onclick=openProgress;
+  if($('lbEnd')) $('lbEnd').onclick=openLb; $('progEnd').onclick=openProgress;
   if($('retry')){ $('retry').onclick=()=>Ads.rewarded('Retenter l\'étape','Regardez une courte pub (30 s) pour recommencer seulement cette étape, avec votre score de carrière.',retryStage); setTimeout(()=>hint('retry','Pas besoin de tout refaire : « Retenter l\'étape » vous replace au début de ce mandat, avec votre score de carrière.'),300); }
   (isCareer() ? (S.career.checkpoint ? Promise.resolve(null) : submitCareer(lvlReached, score)) : submitScore(S.month, score)).then(ok=>{ if(ok===false && $('lbEnd')) $('lbEnd').textContent='Classement (score non enregistré)'; });
   renderPseudoBoxes();
@@ -3375,8 +3496,8 @@ function endDebt(){
 function election(){
   if(isLocal()) return localElection();
   const rivals=['Jordan Bardeau','Jean-Luc Mélancolie','Édouard Philibert','Marine Tondeuse','Bruno Taillecrayon'];
-  const r=rivals[Math.floor(rand()*rivals.length)];
-  const {score,bonus,rb,bb}=electionResult(S);
+  const r=S.rival?S.rival[0]:rivals[Math.floor(rand()*rivals.length)];
+  const {score,bonus,rb,bb,db}=electionResult(S); S.debatePts=0; S.rival=null; S.lastVote=score;
   if((S.term||TERM)>TERM && !S.forever){
     endScreen('Fin du second mandat',`Dix ans à l'Élysée. La Constitution vous interdit un troisième mandat d'affilée : vous passez la main… à moins de la réviser.`,
       `<p class="info"><b>Le saviez-vous ?</b> Depuis 2008, nul ne peut exercer plus de deux mandats présidentiels consécutifs. Pour changer cette règle, il faudrait réviser la Constitution, par référendum ou par un vote des trois cinquièmes du Parlement.</p>`,{reelected:true, third:true});
@@ -3384,7 +3505,8 @@ function election(){
   }
   const debtNote = (bonus>0 ? ` Votre gestion de la dette vous a rapporté ${bonus} points.` : bonus<0 ? ' La dette vous a coûté 5 points.' : '')
     + (rb>0 ? ` Votre crédibilité vous a rapporté ${rb} points.` : rb<0 ? ` Votre manque de crédibilité vous a coûté ${-rb} points.` : '')
-    + (bb ? ` Votre camp, fidèle, s\'est mobilisé : +${bb} points.` : '');
+    + (bb ? ` Votre camp, fidèle, s\'est mobilisé : +${bb} points.` : '')
+    + (db ? ` Le débat télévisé vous a ${db>0?'rapporté':'coûté'} ${Math.abs(db)} point${Math.abs(db)>1?'s':''}.` : '');
   if(S.forever && score>=50){
     const n=Math.round((S.term||TERM)/TERM)+1;
     S.term=(S.term||TERM)+TERM; S.hard=(S.hard||1)*1.08; S.nextVote=Math.min(S.nextVote,S.month);
@@ -3629,7 +3751,6 @@ document.addEventListener('click',e=>{ const b=e.target.closest('[data-info]'); 
 // Dans l'appli Android, window.ElyseeAds (pont vers le plugin AdMob) remplace la simulation ci-dessous.
 const AD_SKIP = 5, AD_REWARD = 30, AD_GAP = 180000;
 let adTimer=null;
-const isPremium = () => store.get('elysee-premium')==='1';
 function simAd(kind, done){
   const ad=$('ad'), total = kind==='reward' ? AD_REWARD : AD_SKIP; let left=total;
   $('adTag').textContent = kind==='reward' ? 'Pub récompensée' : 'Publicité';
@@ -3646,7 +3767,6 @@ function simAd(kind, done){
 const Ads = {
   // Pub plein écran entre deux parties
   interstitial(then){
-    if(isPremium()) return then();
     const last=+(store.get('elysee-lastad')||0);
     if(Date.now()-last < AD_GAP) return then();      // pas plus d'une pub toutes les 3 minutes
     store.set('elysee-lastad', String(Date.now()));
@@ -3658,8 +3778,7 @@ const Ads = {
     $('rwdTitle').textContent=title; $('rwdTxt').textContent=text; $('rwd').hidden=false;
     $('rwdNo').onclick=()=>{ $('rwd').hidden=true; };
     $('rwdYes').onclick=()=>{ $('rwd').hidden=true;
-      if(isPremium()) return onReward();
-      const fin=ok=>{ if(ok) onReward(); else { const el=$('alert'); el.textContent='Pub interrompue : pas de récompense cette fois.'; el.className='alert help'; el.hidden=false; } };
+      const fin=ok=>{ if(ok) onReward(); else { const el=$('alert'); el.textContent= ok===null ? 'Aucune pub disponible pour le moment. Vérifiez votre connexion, puis réessayez.' : 'Pub interrompue : pas de récompense cette fois.'; el.className='alert help'; el.hidden=false; } };
       if(window.ElyseeAds) return window.ElyseeAds.rewarded({personalized:adsPersonalized()}).then(fin,()=>fin(false));
       simAd('reward', fin); };
   }
@@ -3690,7 +3809,7 @@ const periodKeys = () => { const d=new Date(); return {day:todayKey(), week:isoW
 const myRow = () => LB.rows.find(r=>r.id===LB.me);
 const myPseudo = () => (myRow()||{}).pseudo || '';
 async function initLeaderboard(){
-  if(NATIVE){ LB.native=true; if(window.ElyseeGames) window.ElyseeGames.signIn().catch(()=>{}); return; }
+  if(NATIVE){ LB.native=true; if(window.ElyseeGames) window.ElyseeGames.signIn().catch(()=>{}); else $('lbBtn').style.display='none'; return; }
   try{
     const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
     if(!db || !user){ renderLb(); return; }
@@ -3844,6 +3963,8 @@ const freshGame = () => S && !(S.hist||[]).length && (S.mode!=='career' || !S.le
 function openQuit(){
   if(freshGame()){ $('alert').hidden=true; start(false); return; }
   $('quitTxt').textContent = S.mode==='career' ? 'Votre carrière en cours sera perdue. Une pub peut s\'afficher avant la nouvelle partie.' : 'Votre partie en cours sera perdue. Une pub peut s\'afficher avant la nouvelle partie.';
+  $('quitGoals').innerHTML = S.goals ? '<p class="ach-h">Objectifs de la partie</p>'+goalsHtml(S.goalsWon) : '';
+  goalsToggle($('quitGoalsSet'));
   $('quit').hidden=false;
 }
 function start(resume, daily){
@@ -3856,8 +3977,9 @@ function start(resume, daily){
     const tuto=!store.get('elysee-tuto2') && !daily; // lu au lancement de la partie (« Revoir le tutoriel » peut l'avoir réactivé)
     S = mode==='career' ? newCareer(tuto) : newState(tuto); S.t0=Date.now(); S.wasTuto=tuto;
     if(daily){ S.daily=true; S.rs=todayKey()%2147483646+1; }
+    if(mode!=='career' && !daily && !tuto && goalsOn()) S.goals=pickGoals();
     applyLevelUI(); renderGauges(); renderDate(); renderBudgetBar();
-    const begin=()=>{ nextCard(); if(mode==='career') hint('career','Mode Carrière : réussissez chaque mandat pour monter d\'un cran. Chaque étape atteinte se débloque : après une défaite, vous pourrez y recommencer sans tout refaire.'); };
+    const begin=()=>{ nextCard(); if(S.goals){ const gh=()=>{ if(!$('alert').hidden) return setTimeout(gh,2500); hint('goals','Objectifs débloqués ! Chaque partie Élysée vous propose 3 objectifs : facile (+100 points), moyen (+200), difficile (+300). Retrouvez-les dans le menu pause (bouton menu en haut), où vous pouvez aussi les désactiver.'); }; setTimeout(gh,400); } if(mode==='career') hint('career','Mode Carrière : réussissez chaque mandat pour monter d\'un cran. Chaque étape atteinte se débloque : après une défaite, vous pourrez y recommencer sans tout refaire.'); };
     const toMenu=()=>{ S=null; showModes(go); };
     if(daily){ try{ const p=JSON.parse(store.get('elysee-party')||'null'); if(p&&p.name) S.party=p; }catch(e){} begin(); return; }
     const pickCommune=()=>showPlacePicker('commune', ()=>{ applyLevelUI(); renderDate(); showLevelIntro(begin, pickCommune); }, pickParty);
@@ -3901,6 +4023,3 @@ $('closeProg').onclick=()=>{ $('prog').hidden=true; }; $('mProg').onclick=openPr
 $('mTuto').onclick=()=>{ store.del('elysee-tuto2'); try{ Object.keys(localStorage).filter(k=>/hint-/.test(k)).forEach(k=>localStorage.removeItem(k)); }catch(e){} $('mElysee').click(); };
 buildGauges(); bindGaugeHelp(); buildSheet(); initPrefs(); start(true); initLeaderboard(); ensureConsent();
 </script>
-
-</body>
-</html>
